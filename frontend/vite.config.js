@@ -23,6 +23,7 @@ export default defineConfig({
         privacy: page('privacy.html'),
         terms: page('terms.html'),
         account: page('account.html'),
+        notFound: page('404.html'),
       },
     },
   },

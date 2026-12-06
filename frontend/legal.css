@@ -57,3 +57,16 @@ th { font-weight: 700; }
 }
 footer.legal-foot { border-top: 1px solid var(--rule); padding: 24px; text-align: center; font-size: 14px; color: var(--ink-soft); }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+.not-found .nf-links { padding-left: 20px; line-height: 2; }
+
+/* Printing the Privacy Policy or Terms: plain black on white, no navigation, link targets shown. */
+@media print {
+  body { background: #fff; color: #000; font-size: 11pt; }
+  .skip, .legal-top nav, .draft, footer.legal-foot { display: none; }
+  .legal-top { padding: 0 0 8pt; }
+  main { max-width: none; padding: 0; }
+  h2 { break-after: avoid; }
+  a { color: #000; }
+  main a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 9pt; }
+  .fill { background: none; border-bottom: 1px dotted #000; }
+}

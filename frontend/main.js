@@ -1,4 +1,5 @@
 import { JobAlerts } from './js/job-alerts.js';
+import './js/year.js';
 import { api } from './js/api.js';
 import { initAuthPage } from './js/auth-page.js';
 import { showToast, showWelcome, NotificationPanel } from './js/notifications.js';
@@ -69,22 +70,22 @@ class PropelApp {
 
   setupAuth() {
     this.authPage = initAuthPage(document.getElementById('auth-page'), {
-      onSubmit: async (tab, email, password) => {
+      onSubmit: async (tab, email, password, remember) => {
         try {
           if (tab === 'signup') {
-            await api.register('', email, password);
+            await api.register('', email, password, undefined, remember);
             showToast({ title: 'Account created', message: 'You are signed in. Your evidence will now be saved.', type: 'success' });
           } else {
-            await api.login(email, password);
+            await api.login(email, password, remember);
             showToast({ title: 'Signed in', message: 'Your saved evidence is loading.', type: 'success' });
           }
         } catch (err) {
           throw new Error(err?.message || err?.error || (tab === 'signup' ? 'Could not create your account.' : 'Invalid email or password.'));
         }
       },
-      onSocial: (provider) => showToast({
-        title: provider === 'forgot' ? 'Password reset is not available yet' : `${provider} sign-in is not available yet`,
-        message: provider === 'forgot' ? 'Contact us from the Contact section and we will help.' : 'Use your email and password for now.',
+      onSocial: () => showToast({
+        title: 'Password reset is not available yet',
+        message: 'Send us a note from the Contact section and we will help.',
       }),
     });
     initAccountMenu({

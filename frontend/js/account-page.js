@@ -1,5 +1,6 @@
 // Profile and Settings page.
 import { api } from './api.js';
+import './year.js';
 import { initAccountMenu } from './account-menu.js';
 import { showToast, showWelcome } from './notifications.js';
 import { loadJobAlert, jobAlertText } from './job-alerts.js';

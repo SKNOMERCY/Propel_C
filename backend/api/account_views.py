@@ -12,6 +12,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from .models import ScoreSnapshot, UserProfile
+from .security import password_gate
 from .throttles import LoginThrottle
 
 
@@ -76,6 +77,7 @@ def account(request):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 @throttle_classes([LoginThrottle])
+@password_gate
 def change_password(request):
     current = str(request.data.get('current_password', ''))[:1024]
     new = str(request.data.get('new_password', ''))[:1024]
@@ -103,6 +105,7 @@ def sign_out_everywhere(request):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 @throttle_classes([LoginThrottle])
+@password_gate
 def delete_account(request):
     password = str(request.data.get('password', ''))[:1024]
     if not authenticate(username=request.user.username, password=password):

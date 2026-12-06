@@ -78,3 +78,25 @@ The silver-and-navy rocket starts separated. Seven modules attach progressively 
 Store a random secret of at least 50 characters in the hosting secret manager as DJANGO_SECRET_KEY. Leave DJANGO_DEBUG disabled and set DJANGO_ALLOWED_HOSTS to the actual hostnames. Serve only frontend/dist as static content. Route /api and /admin to Django over HTTPS. If TLS terminates at a reverse proxy, configure Django to trust a scheme header only after ensuring the proxy strips client-supplied copies and sets the header itself. Test redirects before enabling traffic. Keep frontend and API on the same origin where practical. Set DJANGO_CORS_ORIGINS only for trusted frontend origins.
 
 Run the application under a dedicated account with a private writable database directory and restrictive file-creation permissions. Set PROPEL_DB_PATH outside all served directories. Keep SQLite database files, journals and backups private. Set a request-body limit at the ingress for uploads. Apply shared rate limits for authentication, admin login and expensive operations at the ingress when using multiple workers. The application uses a per-process cache and derives anonymous client identity from the direct connection. Configure proxy identity and worker limits for the actual host.
+
+## Deploying on Render
+
+1. In Render choose **New > Blueprint** and pick this repository. `render.yaml` sets up the web service.
+2. **Database (required to keep accounts).** The free web service's disk is wiped whenever it sleeps (after 15 idle
+   minutes), restarts or redeploys, so the built-in SQLite file loses every account. Create a Render Postgres database,
+   copy its **Internal Database URL**, and paste it into the service's `DATABASE_URL` setting.
+   Render's free Postgres expires 30 days after creation and has no backups, so use a paid database for real users.
+3. Optional: set `DJANGO_ADMIN_PATH` (for example `staff-4f9k2/`) so the admin login is not at the well-known `/admin/`.
+4. Add `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` for live job listings.
+
+## Traffic spikes
+
+- Every visitor is limited to 300 API requests a minute (by account, or by IP address when signed out). Sign-in is
+  limited to 10 attempts a minute and expensive work to 30 a minute. Over the limit the API answers **429** with a
+  `Retry-After` header.
+- Password checks, resume parsing and calls to GitHub, Codeforces and Adzuna run at most a few at a time per server
+  process. Extra requests get an immediate **503** ("Propel is busy right now. Please try again shortly.") instead of
+  queuing, and normal service returns on its own once the burst passes.
+- Built assets are cached by browsers for a year, the skill catalog for 5 minutes and the public job list for 30
+  seconds. Personal API answers are sent with `Cache-Control: private, no-store`.
+- After launch, open the service's **Metrics** tab in Render to watch response time, errors, CPU and memory.

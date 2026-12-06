@@ -480,3 +480,68 @@ class LaunchHardeningTests(TestCase):
         for repo in ('../..', 'owner/..', 'own_er/repo', 'a/b/c'):
             self.assertEqual(c.post('/api/twin/github/', {'repository': repo}, format='json').status_code, 400)
         get.assert_not_called()
+
+
+class TrafficAndSiteTests(TestCase):
+    """Load protection, caching headers and the 404 page."""
+
+    def setUp(self):
+        from django.core.cache import caches
+        caches['local'].clear()
+        self.client = APIClient()
+
+    def test_private_api_answers_are_never_cached(self):
+        user = User.objects.create_user('cachecheck', 'cachecheck@test.local', 'Pw-long-enough-1')
+        token = Token.objects.create(user=user)
+        self.client.credentials(HTTP_AUTHORIZATION=f'Token {token.key}')
+        r = self.client.get('/api/account/')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r['Cache-Control'], 'private, no-store')
+
+    def test_public_lists_may_be_cached_briefly(self):
+        self.assertIn('public', self.client.get('/api/twin/catalog/')['Cache-Control'])
+        self.assertEqual(self.client.get('/api/jobs/')['Cache-Control'], 'public, max-age=30')
+
+    def test_busy_gate_returns_503_with_retry_after(self):
+        from .security import limit_concurrency
+        from rest_framework.decorators import api_view, permission_classes
+        from rest_framework.permissions import AllowAny
+        from rest_framework.response import Response
+        from rest_framework.test import APIRequestFactory
+        import threading
+        release, entered = threading.Event(), threading.Event()
+
+        @api_view(['GET'])
+        @permission_classes([AllowAny])
+        @limit_concurrency('test', 1)
+        def slow(request):
+            entered.set()
+            release.wait(5)
+            return Response({'ok': True})
+
+        factory = APIRequestFactory()
+        worker = threading.Thread(target=lambda: slow(factory.get('/x')))
+        worker.start()
+        entered.wait(5)
+        busy = slow(factory.get('/x'))
+        release.set()
+        worker.join()
+        self.assertEqual(busy.status_code, 503)
+        self.assertEqual(busy['Retry-After'], '10')
+        self.assertEqual(slow(factory.get('/x')).status_code, 200)  # recovers once the first request finishes
+
+    def test_general_limit_returns_429(self):
+        from .throttles import VisitorThrottle
+        with patch.object(VisitorThrottle, 'get_rate', return_value='3/min'):
+            codes = [self.client.get('/api/twin/catalog/').status_code for _ in range(5)]
+        self.assertEqual(codes[:3], [200, 200, 200])
+        self.assertEqual(codes[-1], 429)
+
+    def test_unknown_page_gets_site_404_and_unknown_api_gets_json(self):
+        with self.settings(DEBUG=False):
+            page = self.client.get('/no-such-page/')
+            api = self.client.get('/api/no-such-endpoint/')
+        self.assertEqual(page.status_code, 404)
+        self.assertIn(b'Page not found', page.content)
+        self.assertEqual(api.status_code, 404)
+        self.assertEqual(api.json(), {'error': 'Not found.'})

@@ -10,7 +10,7 @@ from .engine import CATALOG, matches
 from .models import Evidence
 
 from .throttles import ContactThrottle, LoginThrottle, WorkThrottle
-from .security import token_expired
+from .security import outside_gate, password_gate, token_expired
 from rest_framework.decorators import throttle_classes, api_view, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -36,6 +36,7 @@ from .scraper import fetch_jobs, get_demo_jobs
 @api_view(['POST'])
 @permission_classes([AllowAny])
 @throttle_classes([LoginThrottle])
+@password_gate
 def register_view(request):
     """Register a new user and return auth token."""
     serializer = RegisterSerializer(data=request.data)
@@ -70,6 +71,7 @@ def register_view(request):
 @api_view(['POST'])
 @permission_classes([AllowAny])
 @throttle_classes([LoginThrottle])
+@password_gate
 def login_view(request):
     """Login with username or email + password and return auth token."""
     serializer = LoginSerializer(data=request.data)
@@ -148,8 +150,16 @@ def jobs_list(request):
                    queryset.filter(company__icontains=search) | \
                    queryset.filter(description__icontains=search)
 
-    serializer = JobSerializer(queryset[:50], many=True)
-    return Response(serializer.data)
+    # The list is public and the same for everyone, so repeat searches within 30 seconds are answered from
+    # this process's memory instead of the database.
+    from django.core.cache import caches
+    import hashlib
+    key = 'jobs-list:' + hashlib.sha256('|'.join(str(v or '') for v in (source, location, job_type, search)).encode()).hexdigest()
+    data = caches['local'].get(key)
+    if data is None:
+        data = JobSerializer(queryset[:50], many=True).data
+        caches['local'].set(key, data, 30)
+    return Response(data, headers={'Cache-Control': 'public, max-age=30'})
 
 
 def ranked_resume_matches(jobs, resume_skills):
@@ -203,6 +213,7 @@ AUTO_REFRESH_LOCK_SECONDS = 15 * 60  # at most one automatic fetch per 15 minute
 @api_view(['POST'])
 @permission_classes([AllowAny])
 @throttle_classes([WorkThrottle])
+@outside_gate
 def jobs_refresh(request):
     """Fetch fresh listings when fewer than AUTO_REFRESH_MIN_FRESH were fetched recently, then return the alert.
     Only real listings are saved as real; demo fallbacks stay flagged and are never shown in the alert."""
@@ -242,6 +253,7 @@ def save_scraped(scraped):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 @throttle_classes([WorkThrottle])
+@outside_gate
 def jobs_scrape(request):
     """Trigger a job scrape and return results."""
     search_term = request.data.get('search_term', 'software intern')

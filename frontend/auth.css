@@ -201,11 +201,6 @@ html.ap-lock, html.ap-lock body { overflow: hidden; }
 #auth-page .ap-continue:hover { background: #2b3548; }
 #auth-page .ap-continue:disabled { opacity: .6; cursor: progress; }
 
-#auth-page .ap-divider { display: flex; align-items: center; gap: 14px; margin: 24px 0 16px; font: 600 12px/1 var(--ap-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ap-muted); }
-#auth-page .ap-divider::before, #auth-page .ap-divider::after { content: ''; flex: 1; height: 1px; background: var(--ap-line); }
-#auth-page .ap-social { display: grid; gap: 8px; }
-#auth-page .ap-btn-social { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; border-radius: var(--ap-radius); border: 1px solid var(--ap-line-strong); background: transparent; font-weight: 600; font-size: 15px; transition: background-color .15s; }
-#auth-page .ap-btn-social:hover { background: #ebe4d6; }
 #auth-page .ap-switch { text-align: center; margin: 22px 0 0; font-size: 15px; color: var(--ap-muted); }
 #auth-page .ap-legal { text-align: center; margin: 10px 0 0; font-size: 13px; color: var(--ap-muted); }
 #auth-page .ap-legal a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }

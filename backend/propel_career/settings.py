@@ -44,6 +44,8 @@ SESSION_COOKIE_SAMESITE = CSRF_COOKIE_SAMESITE = 'Lax'
 ADZUNA_APP_ID = os.environ.get('ADZUNA_APP_ID', '')
 ADZUNA_APP_KEY = os.environ.get('ADZUNA_APP_KEY', '')
 ADZUNA_COUNTRY = os.environ.get('ADZUNA_COUNTRY', 'in').lower()
+# The admin site lives at this path. Pick something hard to guess in production, for example DJANGO_ADMIN_PATH=staff-4f9k2/
+ADMIN_PATH = (os.environ.get('DJANGO_ADMIN_PATH', '').strip('/') or 'admin') + '/'
 # API sign-in tokens stop working after this many days.
 PROPEL_TOKEN_TTL_DAYS = int(os.environ.get('PROPEL_TOKEN_TTL_DAYS', '14'))
 
@@ -68,6 +70,7 @@ MIDDLEWARE = [
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'api.security.admin_login_limit',
+    'api.security.api_no_store',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
@@ -94,22 +97,46 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'propel_career.wsgi.application'
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': os.environ.get('PROPEL_DB_PATH', str(BASE_DIR / 'db.sqlite3')),
-        # Wait for a busy database instead of failing with "database is locked" when two requests write at once.
-        'OPTIONS': {'timeout': 20, 'transaction_mode': 'IMMEDIATE'},
+# Production should set DATABASE_URL to a PostgreSQL database. Without it Propel uses a local SQLite file, which is
+# fine on your own computer but is wiped on hosts with a temporary disk (Render's free plan wipes it whenever the
+# service sleeps, restarts or redeploys, deleting every account).
+DATABASE_URL = os.environ.get('DATABASE_URL', '')
+if DATABASE_URL:
+    import dj_database_url
+    DATABASES = {'default': dj_database_url.parse(
+        DATABASE_URL, conn_max_age=60, conn_health_checks=True,
+        ssl_require=os.environ.get('DATABASE_SSL_REQUIRE', '0') == '1')}
+    # Give up on a database that does not answer within 5 seconds, and stop any single query after 15 seconds,
+    # so one slow query cannot hold a server worker during a traffic spike.
+    DATABASES['default'].setdefault('OPTIONS', {}).update({
+        'connect_timeout': 5, 'options': '-c statement_timeout=15000'})
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': os.environ.get('PROPEL_DB_PATH', str(BASE_DIR / 'db.sqlite3')),
+            # Wait for a busy database instead of failing with "database is locked" when two requests write at once.
+            'OPTIONS': {'timeout': 20, 'transaction_mode': 'IMMEDIATE'},
+        }
     }
-}
+    if not DEBUG and os.environ.get('RENDER'):
+        import warnings
+        warnings.warn('DATABASE_URL is not set: accounts are stored on a temporary disk and will be lost. '
+                      'Add a PostgreSQL database and set DATABASE_URL.', RuntimeWarning)
 
-# Rate limits and the job-fetch lock live in this cache. It is stored in the database so every server
-# process shares the same counts (an in-memory cache would give each process its own limits).
+# Security-critical limits (sign-in, contact form, expensive work) and the job-fetch lock live in the database cache,
+# so every server process shares the same counts. The general per-visitor limit uses fast in-process memory instead,
+# so ordinary page traffic does not add database writes during a spike.
 CACHES = {
     'default': {
         'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
         'LOCATION': 'propel_cache',
-    }
+    },
+    'local': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'propel-local',
+        'OPTIONS': {'MAX_ENTRIES': 20000},
+    },
 }
 
 AUTH_PASSWORD_VALIDATORS = [
@@ -154,7 +181,7 @@ def WHITENOISE_ADD_HEADERS_FUNCTION(headers, path, url):
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 REST_FRAMEWORK = {
-    'DEFAULT_THROTTLE_CLASSES': ['rest_framework.throttling.UserRateThrottle'],
+    'DEFAULT_THROTTLE_CLASSES': ['api.throttles.VisitorThrottle'],
     'DEFAULT_THROTTLE_RATES': {'user': '300/min'},
     'NUM_PROXIES': NUM_PROXIES,
     'DEFAULT_PARSER_CLASSES': ['api.security.ObjectJSONParser', 'rest_framework.parsers.FormParser', 'rest_framework.parsers.MultiPartParser'],

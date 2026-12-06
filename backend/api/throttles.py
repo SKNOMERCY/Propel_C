@@ -1,4 +1,13 @@
+from django.core.cache import caches
 from rest_framework.throttling import UserRateThrottle
+
+
+class VisitorThrottle(UserRateThrottle):
+    """General limit for every API request: 300 a minute per signed-in user, or per IP address when signed out.
+
+    Counts are kept in each server process's memory, so this check never touches the database."""
+    cache = caches['local']
+    scope = 'user'
 
 
 class LoginThrottle(UserRateThrottle):

@@ -6,6 +6,7 @@ import requests
 from django.db import transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime, parse_date
+from .security import outside_gate, resume_gate
 from .throttles import LoginThrottle, WorkThrottle
 from rest_framework.decorators import throttle_classes, api_view, permission_classes, parser_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -23,7 +24,9 @@ def bad(message): return Response({'error':message},status=400)
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def catalog(request):
-    return Response(dict(**CATALOG,weights=BASE_WEIGHTS,thresholds=THRESHOLDS,assessment_skills=list(BANK)))
+    # The same for every visitor and only changes on deploy, so browsers and shared caches may keep it briefly.
+    return Response(dict(**CATALOG,weights=BASE_WEIGHTS,thresholds=THRESHOLDS,assessment_skills=list(BANK)),
+                    headers={'Cache-Control':'public, max-age=300'})
 
 
 @api_view(['GET'])
@@ -111,6 +114,7 @@ def evidence(request):
 @permission_classes([IsAuthenticated])
 @parser_classes([MultiPartParser, FormParser])
 @throttle_classes([WorkThrottle])
+@resume_gate
 def resume(request):
     file=request.FILES.get('file')
     if not file or file.size>5*1024*1024: return bad('Upload a PDF, DOCX or TXT file smaller than 5 MB.')
@@ -148,6 +152,7 @@ def resume(request):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 @throttle_classes([WorkThrottle])
+@outside_gate
 def github(request):
     repo=str(request.data.get('repository','')).strip().removeprefix('https://github.com/').rstrip('/')
     if not re.fullmatch(r'[A-Za-z0-9-]{1,39}/[A-Za-z0-9_.-]{1,100}',repo) or repo.split('/')[1] in ('.','..'): return bad('Use a public repository in owner/repository format.')
@@ -210,6 +215,7 @@ def complete_activity(request):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 @throttle_classes([WorkThrottle])
+@outside_gate
 def codeforces(request):
     handle=str(request.data.get('handle','')).strip()
     if not re.fullmatch(r'[A-Za-z0-9_.-]{3,24}',handle): return bad('Enter a valid Codeforces handle.')

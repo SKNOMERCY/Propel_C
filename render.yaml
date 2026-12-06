@@ -4,13 +4,19 @@ services:
   - type: web
     name: propel
     runtime: python
-    plan: free            # Free: sleeps after 15 idle minutes and resets saved data on every restart.
+    plan: free            # Free: 0.1 CPU and 512 MB, sleeps after 15 idle minutes, and its disk is wiped on every restart.
     region: singapore
     buildCommand: ./build.sh
     # The free plan has no pre-deploy step or disk, so the database is prepared on each start.
-    startCommand: python backend/manage.py migrate --no-input && python -m gunicorn --chdir backend propel_career.wsgi --workers 2 --timeout 60
+    # 2 processes x 4 threads. A stuck request is cut off after 30 seconds, and each process is replaced after about
+    # 1000 requests so memory cannot creep up over time.
+    startCommand: python backend/manage.py migrate --no-input && python -m gunicorn --chdir backend propel_career.wsgi --workers 2 --worker-class gthread --threads 4 --timeout 30 --graceful-timeout 20 --keep-alive 5 --max-requests 1000 --max-requests-jitter 100
     healthCheckPath: /
     envVars:
+      # PostgreSQL connection string. Without it, accounts are kept on the temporary disk and lost on every restart.
+      # Paste the "Internal Database URL" of a Render Postgres database here.
+      - key: DATABASE_URL
+        sync: false
       - key: DJANGO_SECRET_KEY
         generateValue: true
       - key: DJANGO_DEBUG

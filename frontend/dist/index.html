@@ -5,15 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="referrer" content="same-origin">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <title>Propel | Resume match and career readiness</title>
   <meta name="description" content="Upload your resume, choose a job type, and see how closely they match, skill by skill. Then build the evidence to close the gaps." />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@500;600&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <script type="module" crossorigin src="/assets/main-BXErSIaZ.js"></script>
-  <link rel="modulepreload" crossorigin href="/assets/job-alerts-BAcJmuMR.js">
+  <script type="module" crossorigin src="/assets/main-B2B6nXJe.js"></script>
+  <link rel="modulepreload" crossorigin href="/assets/job-alerts-Cu8qFvgg.js">
   <link rel="stylesheet" crossorigin href="/assets/job-alerts-DK_mPU16.css">
-  <link rel="stylesheet" crossorigin href="/assets/main-D1av8rbH.css">
+  <link rel="stylesheet" crossorigin href="/assets/main-Bny_ASFT.css">
 </head>
 <body>
   <a class="skip" href="#launch">Skip to the resume check</a>
@@ -350,7 +351,7 @@
           <div><label for="contact-email">Email</label><input type="email" id="contact-email" autocomplete="email" required /></div>
         </div>
         <label for="contact-subject">Subject</label><select id="contact-subject"><option value="general">General question</option><option value="feedback">Feedback</option><option value="bug">Bug report</option></select>
-        <label for="contact-message">Message</label><textarea id="contact-message" rows="4" required></textarea>
+        <label for="contact-message">Message</label><textarea id="contact-message" rows="4" maxlength="5000" required></textarea>
         <p class="twin-help">We use your name and email only to reply. See the <a href="/privacy.html">Privacy Policy</a>.</p>
         <button type="submit" class="btn btn-primary btn-full">Send message</button>
       </form>
@@ -367,7 +368,7 @@
         <div><h4>Legal</h4><a href="/privacy.html">Privacy Policy</a><a href="/terms.html">Terms of Service</a></div>
       </nav>
     </div>
-    <p class="wrap footer-bottom">&copy; 2026 Propel</p>
+    <p class="wrap footer-bottom">&copy; <span data-year>2026</span> Propel</p>
   </footer>
 
   <!-- AUTH PAGE (full screen, built by js/auth-page.js) -->
