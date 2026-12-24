@@ -12,6 +12,14 @@ Install Python 3.10+ and Node.js 20.19+ (with npm). Extract the ZIP before start
 - Explore a sample without signing in, or create your own account using Sign In → Sign Up.
 - Stop the terminal processes with Ctrl+C when finished.
 
+## Try the time-budget planner
+
+Choose Python and Git as the only targets on a new profile with no evidence. Set the budget to 8 hours and save. The planner shows a 30-minute shortfall. Two practice activities take 8.5 hours including checks. A single web service project takes 12.5 hours including checks. Select either time to fill the form, then save to apply it.
+
+The comparison shows only options where an extra activity saves time. The server still accepts completions only for the saved plan. The example uses catalog estimates, and completing an activity does not increase a score.
+
+Run the planner tests without Django from the repository root with `python -m unittest backend.api.test_planner`.
+
 ## Manual setup
 
 ```sh

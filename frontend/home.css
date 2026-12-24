@@ -409,3 +409,20 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offs
 .account-menu [role="menuitem"]:hover, .account-menu [role="menuitem"]:focus-visible { background: var(--paper-2); }
 .account-menu [role="menuitem"]:focus-visible { outline-offset: -2px; }
 .account-menu .account-signout { border-top: 1px solid var(--line); border-radius: 0 0 4px 4px; margin-top: 4px; }
+
+#plan-comparison:not(:empty) { margin-block: 1rem; }
+.plan-choice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem;
+  padding: .875rem;
+  margin-block: .5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--field);
+}
+.plan-choice.is-current { border-color: var(--ok); background: var(--ok-bg); }
+.plan-choice > div { flex: 1 1 18rem; min-width: 0; }
+.plan-choice p { font-size: .875rem; color: var(--muted); margin: 0; }
+.plan-choice span { font: 500 .8rem var(--mono); }
