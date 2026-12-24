@@ -120,7 +120,6 @@ def optimize(states, objective='actions', budget=None):
     # Up to 12 target competencies => at most 4096 states, exact and bounded.
     index = {s['skill']:i for i,s in enumerate(gaps)}
     validation_hours = .25*sum(not s['resolved'] for s in states)
-    learning_budget = None if budget is None else budget-validation_hours
     # Keep min-hours for EACH (coverage, action-count), preserving Pareto alternatives.
     dp = {(0,0):(0.,[])}
     for a in candidates:
@@ -129,21 +128,44 @@ def optimize(states, objective='actions', budget=None):
             newmask=prior|mask
             if newmask==prior: continue
             cost=hours+a['hours']
-            if learning_budget is not None and cost>learning_budget: continue
             key=(newmask,count+1)
             if key not in dp or cost<dp[key][0]: dp[key]=(cost,chosen+[a])
-    options=[(count,hours,chosen) for (mask,count),(hours,chosen) in dp.items()
-             if mask==(1<<len(gaps))-1 and (learning_budget is None or hours<=learning_budget)]
-    best=min(options,key=lambda x:(x[0],x[1]) if objective=='actions' else (x[1],x[0])) if options else None
+    # Keep the full frontier, including plans just outside the student's budget.
+    # At a given count the DP already chose the cheapest set. A larger set is
+    # worth showing only if it saves time versus every smaller one.
+    complete = (1 << len(gaps)) - 1
+    frontier = []
+    for (mask, count), (hours, chosen) in sorted(dp.items()):
+        if mask != complete:
+            continue
+        total = hours + validation_hours
+        if frontier and total >= frontier[-1]['total_hours']:
+            continue
+        frontier.append(dict(learning_count=count, total_hours=total,
+                             activities=[a['title'] for a in chosen],
+                             fits_budget=budget is None or total <= budget))
+
+    # Each skill has an individual activity, so a complete cover always exists.
+    minimum = frontier[-1]['total_hours']
+    shortfall = max(0., minimum - budget) if budget is not None else 0.
+    feasible = [choice for choice in frontier if choice['fits_budget']]
+    selected = None
+    if feasible:
+        selected = feasible[0] if objective == 'actions' else feasible[-1]
+        hours, learning = dp[complete, selected['learning_count']]
     validations=[dict(id='validate:'+s['skill'],title='Validate '+s['skill'],kind='validation',
                      skills=[s['skill']],hours=.25,predicted_gain=0,url='')
                  for s in states if s['gap']<=1e-8 and not s['resolved']]
-    return dict(feasible=best is not None, objective=objective, actions=(best[2]+validations if best else []),
-                learning_hours=best[1] if best else None, validation_hours=validation_hours,
-                total_hours=(best[1]+validation_hours) if best else None,
-                message='Exact minimum within the catalog; gains and durations are planning assumptions.' if best
-                else 'No complete plan fits this budget. Increase the budget or reduce the target skills.',
+    return dict(feasible=selected is not None, objective=objective,
+                actions=learning + validations if selected else [],
+                learning_hours=hours if selected else None, validation_hours=validation_hours,
+                total_hours=selected['total_hours'] if selected else None,
+                minimum_hours=minimum, shortfall_hours=shortfall, alternatives=frontier,
+                message='Exact minimum within the catalog; gains and durations are planning assumptions.' if selected
+                else (f'The shortest plan needs {minimum:g} hours including validation. '
+                      f'Add {shortfall:g} hours or reduce your target skills.'),
                 requires_validation_after_learning=bool(gaps))
+
 
 
 def assess(evidence, targets, factors=None, objective='actions', budget=None, now=None):
